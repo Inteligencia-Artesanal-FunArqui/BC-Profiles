@@ -1,0 +1,120 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi.Models;
+using OsitoPolar.Profiles.Service.Domain.Repositories;
+using OsitoPolar.Profiles.Service.Domain.Services;
+using OsitoPolar.Profiles.Service.Application.Internal.CommandServices;
+using OsitoPolar.Profiles.Service.Application.Internal.QueryServices;
+using OsitoPolar.Profiles.Service.Infrastructure.Persistence.EFC.Configuration;
+using OsitoPolar.Profiles.Service.Infrastructure.Persistence.EFC.Repositories;
+using OsitoPolar.Profiles.Service.Shared.Domain.Repositories;
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Persistence.EFC.Repositories;
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Interfaces.ASP.Configuration;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Add services to the container.
+
+// CORS Configuration
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAllPolicy",
+        policy => policy.AllowAnyOrigin()
+            .AllowAnyMethod()
+            .AllowAnyHeader());
+});
+
+// Database Configuration
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+builder.Services.AddDbContext<ProfilesDbContext>(options =>
+{
+    if (connectionString != null)
+    {
+        // Use a fixed MySQL version (8.0) to avoid AutoDetect connection issues
+        options.UseMySql(connectionString, new MySqlServerVersion(new Version(8, 0, 40)))
+            .EnableSensitiveDataLogging()
+            .EnableDetailedErrors();
+    }
+});
+
+// Dependency Injection - Repositories
+builder.Services.AddScoped<IProfileRepository, ProfileRepository>();
+builder.Services.AddScoped<IOwnerRepository, OwnerRepository>();
+builder.Services.AddScoped<IRenterProviderRepository, RenterProviderRepository>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+// Register ProfilesDbContext as DbContext for UnitOfWork
+builder.Services.AddScoped<DbContext>(provider => provider.GetRequiredService<ProfilesDbContext>());
+
+// Dependency Injection - Services
+builder.Services.AddScoped<IProfileCommandService, ProfileCommandService>();
+builder.Services.AddScoped<IProfileQueryService, ProfileQueryService>();
+
+// Controllers
+builder.Services.AddControllers(options =>
+{
+    options.Conventions.Add(new KebabCaseRouteNamingConvention());
+});
+
+// Swagger/OpenAPI
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "OsitoPolar Profiles Service API",
+        Version = "v1",
+        Description = "Profiles Microservice - User Profiles Management"
+    });
+    options.EnableAnnotations();
+});
+
+var app = builder.Build();
+
+// Auto-create database and apply migrations on startup
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    var context = services.GetRequiredService<ProfilesDbContext>();
+    var logger = services.GetRequiredService<ILogger<Program>>();
+
+    try
+    {
+        logger.LogInformation("🔍 Checking database connection...");
+
+        // Ensure database is created
+        var created = context.Database.EnsureCreated();
+        if (created)
+        {
+            logger.LogInformation("✅ Database 'ositopolar_profiles' created successfully");
+        }
+        else
+        {
+            logger.LogInformation("✅ Database 'ositopolar_profiles' already exists");
+        }
+
+        logger.LogInformation("✅ Database connection successful");
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "❌ Failed to create or connect to database");
+        logger.LogWarning("⚠️ Service will start anyway, but database operations will fail");
+    }
+}
+
+// Configure the HTTP request pipeline.
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseCors("AllowAllPolicy");
+
+app.UseAuthorization();
+
+app.MapControllers();
+
+Console.WriteLine("🚀 Profiles Service running on port 5002");
+
+app.Run();
