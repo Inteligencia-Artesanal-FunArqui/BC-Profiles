@@ -11,6 +11,7 @@ using OsitoPolar.Profiles.Service.Shared.Infrastructure.Persistence.EFC.Reposito
 using OsitoPolar.Profiles.Service.Shared.Infrastructure.Interfaces.ASP.Configuration;
 using OsitoPolar.Profiles.Service.Shared.Interfaces.ACL;
 using OsitoPolar.Profiles.Service.Application.ACL.Services;
+using MassTransit;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -76,6 +77,38 @@ builder.Services.AddHttpClient<INotificationsContextFacade, NotificationsHttpFac
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "Profiles-Service/1.0");
 });
+
+// ===========================
+// MassTransit + RabbitMQ Configuration
+// ===========================
+builder.Services.AddMassTransit(x =>
+{
+    // Register consumers
+    x.AddConsumer<OsitoPolar.Profiles.Service.Application.EventHandlers.UserRegisteredEventConsumer>();
+
+    // Configure RabbitMQ
+    x.UsingRabbitMq((context, cfg) =>
+    {
+        var rabbitMqHost = builder.Configuration["RabbitMQ:Host"] ?? "localhost";
+        var rabbitMqPort = builder.Configuration["RabbitMQ:Port"] ?? "5672";
+        var rabbitMqUser = builder.Configuration["RabbitMQ:Username"] ?? "guest";
+        var rabbitMqPass = builder.Configuration["RabbitMQ:Password"] ?? "guest";
+
+        cfg.Host($"rabbitmq://{rabbitMqHost}:{rabbitMqPort}", h =>
+        {
+            h.Username(rabbitMqUser);
+            h.Password(rabbitMqPass);
+        });
+
+        // Configure message retry policy
+        cfg.UseMessageRetry(r => r.Incremental(3, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)));
+
+        // Auto-configure all consumers
+        cfg.ConfigureEndpoints(context);
+    });
+});
+
+Console.WriteLine("✅ MassTransit + RabbitMQ configured for Profiles Service");
 
 // Controllers
 builder.Services.AddControllers(options =>
