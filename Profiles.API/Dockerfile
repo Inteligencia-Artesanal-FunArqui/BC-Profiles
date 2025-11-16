@@ -1,4 +1,4 @@
-﻿FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS base
 USER $APP_UID
 WORKDIR /app
 EXPOSE 8080
@@ -7,10 +7,12 @@ EXPOSE 8081
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
-COPY ["Profiles.API/Profiles.API.csproj", "Profiles.API/"]
-RUN dotnet restore "Profiles.API/Profiles.API.csproj"
-COPY . .
-WORKDIR "/src/Profiles.API"
+COPY ["OsitoPolar.Shared.Events/OsitoPolar.Shared.Events.csproj", "OsitoPolar.Shared.Events/"]
+COPY ["OsitoPolar.Profiles.Service/Profiles.API/Profiles.API/Profiles.API.csproj", "OsitoPolar.Profiles.Service/Profiles.API/Profiles.API/"]
+RUN dotnet restore "OsitoPolar.Profiles.Service/Profiles.API/Profiles.API/Profiles.API.csproj"
+COPY OsitoPolar.Shared.Events/ OsitoPolar.Shared.Events/
+COPY OsitoPolar.Profiles.Service/Profiles.API/Profiles.API/ OsitoPolar.Profiles.Service/Profiles.API/Profiles.API/
+WORKDIR "/src/OsitoPolar.Profiles.Service/Profiles.API/Profiles.API"
 RUN dotnet build "Profiles.API.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
 FROM build AS publish
