@@ -9,6 +9,8 @@ using OsitoPolar.Profiles.Service.Infrastructure.Persistence.EFC.Repositories;
 using OsitoPolar.Profiles.Service.Shared.Domain.Repositories;
 using OsitoPolar.Profiles.Service.Shared.Infrastructure.Persistence.EFC.Repositories;
 using OsitoPolar.Profiles.Service.Shared.Infrastructure.Interfaces.ASP.Configuration;
+using OsitoPolar.Profiles.Service.Shared.Interfaces.ACL;
+using OsitoPolar.Profiles.Service.Application.ACL.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -49,6 +51,31 @@ builder.Services.AddScoped<DbContext>(provider => provider.GetRequiredService<Pr
 // Dependency Injection - Services
 builder.Services.AddScoped<IProfileCommandService, ProfileCommandService>();
 builder.Services.AddScoped<IProfileQueryService, ProfileQueryService>();
+
+// ===========================
+// FASE 2: HTTP Facades for Microservices Communication
+// ===========================
+// Subscriptions Service - for checking subscription limits
+builder.Services.AddHttpClient<ISubscriptionsContextFacade, SubscriptionsHttpFacade>(client =>
+{
+    var subscriptionsUrl = builder.Configuration["ServiceUrls:SubscriptionsService"]
+        ?? throw new InvalidOperationException("SubscriptionsService URL not configured");
+
+    client.BaseAddress = new Uri(subscriptionsUrl);
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.Add("User-Agent", "Profiles-Service/1.0");
+});
+
+// Notifications Service - for sending profile notifications
+builder.Services.AddHttpClient<INotificationsContextFacade, NotificationsHttpFacade>(client =>
+{
+    var notificationsUrl = builder.Configuration["ServiceUrls:NotificationsService"]
+        ?? throw new InvalidOperationException("NotificationsService URL not configured");
+
+    client.BaseAddress = new Uri(notificationsUrl);
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.Add("User-Agent", "Profiles-Service/1.0");
+});
 
 // Controllers
 builder.Services.AddControllers(options =>
