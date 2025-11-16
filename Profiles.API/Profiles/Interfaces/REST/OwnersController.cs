@@ -5,6 +5,8 @@ using OsitoPolar.Profiles.Service.Domain.Repositories;
 using OsitoPolar.Profiles.Service.Interfaces.REST.Resources;
 using OsitoPolar.Profiles.Service.Shared.Domain.Repositories;
 using Swashbuckle.AspNetCore.Annotations;
+using MassTransit;
+using OsitoPolar.Shared.Events.Events;
 
 namespace OsitoPolar.Profiles.Service.Interfaces.REST;
 
@@ -15,7 +17,8 @@ namespace OsitoPolar.Profiles.Service.Interfaces.REST;
 public class OwnersController(
     IOwnerRepository ownerRepository,
     IUnitOfWork unitOfWork,
-    ILogger<OwnersController> logger)
+    ILogger<OwnersController> logger,
+    IPublishEndpoint publishEndpoint)
     : ControllerBase
 {
     [HttpPost]
@@ -57,6 +60,29 @@ public class OwnersController(
 
             logger.LogInformation("Owner created successfully with ID: {OwnerId} for UserId: {UserId}",
                 owner.Id, resource.UserId);
+
+            // Publish OwnerCreatedEvent to RabbitMQ
+            try
+            {
+                var ownerCreatedEvent = new OwnerCreatedEvent
+                {
+                    OwnerId = owner.Id,
+                    UserId = owner.UserId,
+                    FullName = owner.FullName,
+                    Email = owner.EmailAddress,
+                    PhoneNumber = string.Empty, // Owner entity doesn't have phone number
+                    PlanId = owner.PlanId,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                await publishEndpoint.Publish(ownerCreatedEvent);
+                logger.LogInformation("Published OwnerCreatedEvent for OwnerId={OwnerId}", owner.Id);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Failed to publish OwnerCreatedEvent for OwnerId={OwnerId}", owner.Id);
+                // Don't fail the creation if event publishing fails
+            }
 
             var ownerResource = new OwnerResource(
                 owner.Id,
@@ -212,6 +238,59 @@ public class OwnersController(
         {
             logger.LogError(ex, "Error fetching Owner auth data for UserId: {UserId}", userId);
             return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+        }
+    }
+
+    [HttpPost("update-plan")]
+    [SwaggerOperation("Update Owner Plan", "Update owner's subscription plan (called by Subscriptions Service after successful payment).", OperationId = "UpdateOwnerPlan")]
+    [SwaggerResponse(200, "The owner plan was updated successfully.", typeof(OwnerResource))]
+    [SwaggerResponse(404, "The owner was not found.")]
+    [SwaggerResponse(400, "The request was invalid.")]
+    public async Task<IActionResult> UpdateOwnerPlan([FromBody] UpdateOwnerPlanResource resource)
+    {
+        try
+        {
+            logger.LogInformation(
+                "Updating Owner plan for UserId: {UserId} to PlanId: {PlanId} with MaxUnits: {MaxUnits}",
+                resource.UserId, resource.PlanId, resource.MaxUnits);
+
+            // Find owner by user ID
+            var owner = await ownerRepository.FindByUserIdAsync(resource.UserId);
+            if (owner == null)
+            {
+                logger.LogWarning("Owner not found for UserId: {UserId}", resource.UserId);
+                return NotFound(new { message = "Owner not found for this user" });
+            }
+
+            // Update the plan using the domain method
+            owner.UpdatePlan(resource.PlanId, resource.MaxUnits);
+
+            // Save changes
+            ownerRepository.Update(owner);
+            await unitOfWork.CompleteAsync();
+
+            logger.LogInformation(
+                "Owner plan updated successfully. OwnerId: {OwnerId}, UserId: {UserId}, PlanId: {PlanId}, MaxUnits: {MaxUnits}",
+                owner.Id, resource.UserId, resource.PlanId, resource.MaxUnits);
+
+            // Return updated owner resource
+            var ownerResource = new OwnerResource(
+                owner.Id,
+                owner.UserId,
+                owner.FullName,
+                owner.EmailAddress,
+                owner.StreetAddress,
+                owner.Balance,
+                owner.PlanId,
+                owner.MaxUnits
+            );
+
+            return Ok(ownerResource);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error updating Owner plan for UserId: {UserId}", resource.UserId);
+            return BadRequest(new { message = "Failed to update owner plan", error = ex.Message });
         }
     }
 }
