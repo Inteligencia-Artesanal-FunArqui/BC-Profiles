@@ -14,4 +14,9 @@ public interface INotificationsContextFacade
     /// Sends a notification when a profile is updated
     /// </summary>
     Task NotifyProfileUpdatedAsync(string email, string name);
+
+    /// <summary>
+    /// Creates an in-app notification for a user
+    /// </summary>
+    Task CreateInAppNotificationAsync(int userId, string title, string message);
 }

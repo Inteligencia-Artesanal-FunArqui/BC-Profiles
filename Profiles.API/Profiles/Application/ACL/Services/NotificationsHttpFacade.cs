@@ -66,12 +66,36 @@ public class NotificationsHttpFacade : INotificationsContextFacade
             // No lanzar excepción - la notificación es secundaria
         }
     }
+
+    public async Task CreateInAppNotificationAsync(int userId, string title, string message)
+    {
+        try
+        {
+            _logger.LogInformation("Creating in-app notification for user {UserId}", userId);
+
+            var request = new CreateInAppNotificationRequest(userId, title, message);
+            var response = await _httpClient.PostAsJsonAsync("/api/v1/notifications/in-app", request);
+            response.EnsureSuccessStatusCode();
+
+            _logger.LogInformation("In-app notification created for user {UserId}", userId);
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex, "Failed to create in-app notification for user {UserId}", userId);
+        }
+    }
 }
 
-// DTO matching Notifications Service endpoint
+// DTOs matching Notifications Service endpoints
 internal record SendSimpleEmailRequest(
     string To,
     string ToName,
     string Subject,
     string Body
+);
+
+internal record CreateInAppNotificationRequest(
+    int UserId,
+    string Title,
+    string Message
 );

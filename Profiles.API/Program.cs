@@ -9,6 +9,9 @@ using OsitoPolar.Profiles.Service.Infrastructure.Persistence.EFC.Repositories;
 using OsitoPolar.Profiles.Service.Shared.Domain.Repositories;
 using OsitoPolar.Profiles.Service.Shared.Infrastructure.Persistence.EFC.Repositories;
 using OsitoPolar.Profiles.Service.Shared.Infrastructure.Interfaces.ASP.Configuration;
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Tokens.JWT.Configuration;
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Tokens.JWT.Services;
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Pipeline.Middleware.Extensions;
 using OsitoPolar.Profiles.Service.Shared.Interfaces.ACL;
 using OsitoPolar.Profiles.Service.Application.ACL.Services;
 using MassTransit;
@@ -48,6 +51,10 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 // Register ProfilesDbContext as DbContext for UnitOfWork
 builder.Services.AddScoped<DbContext>(provider => provider.GetRequiredService<ProfilesDbContext>());
+
+// JWT Token Configuration - Must use same secret as IAM Service
+builder.Services.Configure<TokenSettings>(builder.Configuration.GetSection("TokenSettings"));
+builder.Services.AddScoped<ITokenService, TokenService>();
 
 // Dependency Injection - Services
 builder.Services.AddScoped<IProfileCommandService, ProfileCommandService>();
@@ -89,6 +96,7 @@ builder.Services.AddMassTransit(x =>
 {
     // Register consumers
     x.AddConsumer<OsitoPolar.Profiles.Service.Application.EventHandlers.UserRegisteredEventConsumer>();
+    x.AddConsumer<OsitoPolar.Profiles.Service.Application.EventHandlers.ServicePaymentCompletedEventConsumer>();
 
     // Configure RabbitMQ
     x.UsingRabbitMq((context, cfg) =>
@@ -174,6 +182,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("AllowAllPolicy");
+
+// JWT Authorization Middleware - validates tokens and sets HttpContext.Items["User"]
+app.UseRequestAuthorization();
 
 app.UseAuthorization();
 
