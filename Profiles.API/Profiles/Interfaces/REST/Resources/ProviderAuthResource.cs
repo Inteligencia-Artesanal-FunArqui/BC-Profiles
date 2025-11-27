@@ -5,7 +5,7 @@ namespace OsitoPolar.Profiles.Service.Interfaces.REST.Resources;
 /// Used by IAM Service during authentication
 /// </summary>
 public record ProviderAuthResource(
-    int ProviderId,
+    int Id,
     decimal Balance,
     int PlanId,
     int MaxClients,

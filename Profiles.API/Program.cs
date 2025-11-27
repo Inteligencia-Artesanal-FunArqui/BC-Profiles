@@ -53,6 +53,10 @@ builder.Services.AddScoped<DbContext>(provider => provider.GetRequiredService<Pr
 builder.Services.AddScoped<IProfileCommandService, ProfileCommandService>();
 builder.Services.AddScoped<IProfileQueryService, ProfileQueryService>();
 
+// Dependency Injection - ACL Facade (para que otros servicios llamen a Profiles)
+builder.Services.AddScoped<OsitoPolar.Profiles.Service.Interfaces.ACL.IProfilesContextFacade,
+    OsitoPolar.Profiles.Service.Application.ACL.ProfilesContextFacade>();
+
 // ===========================
 // FASE 2: HTTP Facades for Microservices Communication
 // ===========================
