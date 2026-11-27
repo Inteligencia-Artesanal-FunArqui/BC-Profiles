@@ -59,6 +59,7 @@ builder.Services.Configure<TokenSettings>(builder.Configuration.GetSection("Toke
 if (string.IsNullOrWhiteSpace(builder.Configuration["TokenSettings:Secret"]))
     throw new InvalidOperationException("TokenSettings__Secret is not configured (set it via environment).");
 builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddTransient<ServiceTokenHandler>();
 
 // Dependency Injection - Services
 builder.Services.AddScoped<IProfileCommandService, ProfileCommandService>();
@@ -80,7 +81,7 @@ builder.Services.AddHttpClient<ISubscriptionsContextFacade, SubscriptionsHttpFac
     client.BaseAddress = new Uri(subscriptionsUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "Profiles-Service/1.0");
-});
+}).AddHttpMessageHandler<ServiceTokenHandler>();
 
 // Notifications Service - for sending profile notifications
 builder.Services.AddHttpClient<INotificationsContextFacade, NotificationsHttpFacade>(client =>
@@ -91,7 +92,7 @@ builder.Services.AddHttpClient<INotificationsContextFacade, NotificationsHttpFac
     client.BaseAddress = new Uri(notificationsUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "Profiles-Service/1.0");
-});
+}).AddHttpMessageHandler<ServiceTokenHandler>();
 
 // ===========================
 // MassTransit + RabbitMQ Configuration
