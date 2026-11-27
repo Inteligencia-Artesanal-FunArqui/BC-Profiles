@@ -158,7 +158,9 @@ using (var scope = app.Services.CreateScope())
         logger.LogInformation("🔍 Checking database connection...");
 
         // Ensure database is created
-        var created = context.Database.EnsureCreated();
+        var created = false;
+        if (builder.Configuration.GetValue<bool>("Database:UseMigrations")) context.Database.Migrate(); // baseline first, see SCHEMA-CHANGES.md
+        else created = context.Database.EnsureCreated();
         if (created)
         {
             logger.LogInformation("✅ Database 'ositopolar_profiles' created successfully");
