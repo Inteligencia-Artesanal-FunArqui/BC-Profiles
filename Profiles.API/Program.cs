@@ -1,3 +1,5 @@
+using OsitoPolar.Shared.Resilience;
+using OsitoPolar.Shared.Health;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using OsitoPolar.Profiles.Service.Domain.Repositories;
@@ -83,7 +85,7 @@ builder.Services.AddHttpClient<ISubscriptionsContextFacade, SubscriptionsHttpFac
     client.BaseAddress = new Uri(subscriptionsUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "Profiles-Service/1.0");
-}).AddHttpMessageHandler<ServiceTokenHandler>();
+}).AddOsitoResilience().AddHttpMessageHandler<ServiceTokenHandler>();
 
 // Notifications Service - for sending profile notifications
 builder.Services.AddHttpClient<INotificationsContextFacade, NotificationsHttpFacade>(client =>
@@ -94,7 +96,7 @@ builder.Services.AddHttpClient<INotificationsContextFacade, NotificationsHttpFac
     client.BaseAddress = new Uri(notificationsUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "Profiles-Service/1.0");
-}).AddHttpMessageHandler<ServiceTokenHandler>();
+}).AddOsitoResilience().AddHttpMessageHandler<ServiceTokenHandler>();
 
 // ===========================
 // MassTransit + RabbitMQ Configuration
@@ -151,6 +153,8 @@ builder.Services.AddSwaggerGen(options =>
     options.EnableAnnotations();
 });
 
+builder.Services.AddOsitoHealth().AddDbContextReadyCheck<ProfilesDbContext>();
+
 var app = builder.Build();
 
 // Auto-create database and apply migrations on startup
@@ -204,6 +208,7 @@ OsitoPolar.Profiles.Service.Shared.Infrastructure.Idempotency.IdempotencyExtensi
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapOsitoHealth();
 
 Console.WriteLine("🚀 Profiles Service running on port 5002");
 
