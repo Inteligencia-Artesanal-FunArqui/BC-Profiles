@@ -87,9 +87,21 @@ public class ProviderWithdrawalsController : ControllerBase
             var newBalance = provider.Balance - request.Amount;
 
             // Record the withdrawal transaction
-            provider.RecordServiceRevenue(-request.Amount, $"Withdrawal to {request.PaymentMethod ?? "bank account"}");
+            provider.RecordWithdrawal(request.Amount);
             _providerRepository.Update(provider);
-            await _unitOfWork.CompleteAsync();
+            try
+            {
+                await _unitOfWork.CompleteAsync();
+            }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+            {
+                // someone changed the balance between our read and write
+                return Conflict(new ProblemDetails
+                {
+                    Status = 409, Title = "Conflict",
+                    Detail = "The balance changed while processing the withdrawal. Retry."
+                });
+            }
 
             _logger.LogInformation(
                 "Withdrawal processed for provider {ProviderId}. Amount: ${Amount}, New balance: ${Balance}",

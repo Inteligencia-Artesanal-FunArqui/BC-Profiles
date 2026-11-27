@@ -50,6 +50,8 @@ builder.Services.AddScoped<IProfileRepository, ProfileRepository>();
 builder.Services.AddScoped<IOwnerRepository, OwnerRepository>();
 builder.Services.AddScoped<IRenterProviderRepository, RenterProviderRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<OsitoPolar.Profiles.Service.Shared.Infrastructure.Inbox.IInbox, OsitoPolar.Profiles.Service.Shared.Infrastructure.Inbox.EfInbox>();
+OsitoPolar.Profiles.Service.Shared.Infrastructure.Idempotency.IdempotencyExtensions.AddIdempotency(builder.Services);
 
 // Register ProfilesDbContext as DbContext for UnitOfWork
 builder.Services.AddScoped<DbContext>(provider => provider.GetRequiredService<ProfilesDbContext>());
@@ -102,6 +104,7 @@ builder.Services.AddMassTransit(x =>
     // Register consumers
     x.AddConsumer<OsitoPolar.Profiles.Service.Application.EventHandlers.UserRegisteredEventConsumer>();
     x.AddConsumer<OsitoPolar.Profiles.Service.Application.EventHandlers.ServicePaymentCompletedEventConsumer>();
+    x.AddConsumer<OsitoPolar.Profiles.Service.Application.EventHandlers.EquipmentRentalCompletedEventConsumer>();
 
     // Configure RabbitMQ
     x.UsingRabbitMq((context, cfg) =>
@@ -190,6 +193,10 @@ app.UseCors("AllowAllPolicy");
 
 // JWT Authorization Middleware - validates tokens and sets HttpContext.Items["User"]
 app.UseRequestAuthorization();
+
+// Optional Idempotency-Key on POST (after auth so the caller is known)
+OsitoPolar.Profiles.Service.Shared.Infrastructure.Idempotency.IdempotencyExtensions.UseIdempotency(app,
+    ctx => (ctx.Items["User"] as OsitoPolar.Profiles.Service.Shared.Domain.Model.User)?.Id ?? 0);
 
 app.UseAuthorization();
 

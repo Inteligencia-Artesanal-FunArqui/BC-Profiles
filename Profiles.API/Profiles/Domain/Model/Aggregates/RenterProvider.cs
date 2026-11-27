@@ -17,6 +17,9 @@ public class RenterProvider : Profile
     /// </summary>
     public decimal Balance { get; private set; }
 
+    /// <summary>Optimistic concurrency token, bumped on every balance change.</summary>
+    public int Version { get; private set; }
+
     /// <summary>
     /// Subscription plan ID (Small Company, Medium Company, Enterprise Premium)
     /// Links to SubscriptionsAndPayments BC
@@ -82,6 +85,7 @@ public class RenterProvider : Profile
             throw new ArgumentException("Revenue amount must be positive");
 
         Balance += amount; // Increase balance (earnings)
+        Version++;
     }
 
     /// <summary>
@@ -93,6 +97,7 @@ public class RenterProvider : Profile
             throw new ArgumentException("Subscription fee must be positive");
 
         Balance -= amount; // Decrease balance (cost)
+        Version++;
     }
 
     /// <summary>
@@ -107,6 +112,7 @@ public class RenterProvider : Profile
             throw new InvalidOperationException($"Insufficient balance. Available: {Balance}, Requested: {amount}");
 
         Balance -= amount;
+        Version++;
     }
 
     /// <summary>
