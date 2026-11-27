@@ -81,7 +81,7 @@ public class ProvidersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to create Provider for UserId: {UserId}", resource.UserId);
-            return BadRequest(new { message = "Failed to create provider", error = ex.Message });
+            return BadRequest(new { message = "Failed to create provider" });
         }
     }
 
@@ -120,7 +120,7 @@ public class ProvidersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching Provider by ID: {ProviderId}", id);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -162,7 +162,7 @@ public class ProvidersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching Provider by UserId: {UserId}", userId);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -195,7 +195,7 @@ public class ProvidersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching all Providers");
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -232,7 +232,7 @@ public class ProvidersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching Provider auth data for UserId: {UserId}", userId);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 }

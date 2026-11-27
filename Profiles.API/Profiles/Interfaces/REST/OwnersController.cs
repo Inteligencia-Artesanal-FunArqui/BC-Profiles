@@ -103,7 +103,7 @@ public class OwnersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to create Owner for UserId: {UserId}", resource.UserId);
-            return BadRequest(new { message = "Failed to create owner", error = ex.Message });
+            return BadRequest(new { message = "Failed to create owner" });
         }
     }
 
@@ -140,7 +140,7 @@ public class OwnersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching Owner by ID: {OwnerId}", id);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -180,7 +180,7 @@ public class OwnersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching Owner by UserId: {UserId}", userId);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -211,7 +211,7 @@ public class OwnersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching all Owners");
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -247,7 +247,7 @@ public class OwnersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching Owner auth data for UserId: {UserId}", userId);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -301,7 +301,7 @@ public class OwnersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error updating Owner plan for UserId: {UserId}", resource.UserId);
-            return BadRequest(new { message = "Failed to update owner plan", error = ex.Message });
+            return BadRequest(new { message = "Failed to update owner plan" });
         }
     }
 }

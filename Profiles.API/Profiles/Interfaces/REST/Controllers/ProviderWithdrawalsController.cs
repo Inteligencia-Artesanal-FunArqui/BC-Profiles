@@ -132,7 +132,7 @@ public class ProviderWithdrawalsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error processing withdrawal request");
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = "The request could not be completed." });
         }
     }
 
@@ -171,7 +171,7 @@ public class ProviderWithdrawalsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error getting provider balance");
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = "The request could not be completed." });
         }
     }
 }

@@ -76,17 +76,6 @@ builder.Services.AddScoped<OsitoPolar.Profiles.Service.Interfaces.ACL.IProfilesC
 // ===========================
 // FASE 2: HTTP Facades for Microservices Communication
 // ===========================
-// Subscriptions Service - for checking subscription limits
-builder.Services.AddHttpClient<ISubscriptionsContextFacade, SubscriptionsHttpFacade>(client =>
-{
-    var subscriptionsUrl = builder.Configuration["ServiceUrls:SubscriptionsService"]
-        ?? throw new InvalidOperationException("SubscriptionsService URL not configured");
-
-    client.BaseAddress = new Uri(subscriptionsUrl);
-    client.Timeout = TimeSpan.FromSeconds(30);
-    client.DefaultRequestHeaders.Add("User-Agent", "Profiles-Service/1.0");
-}).AddOsitoResilience().AddHttpMessageHandler<ServiceTokenHandler>();
-
 // Notifications Service - for sending profile notifications
 builder.Services.AddHttpClient<INotificationsContextFacade, NotificationsHttpFacade>(client =>
 {
