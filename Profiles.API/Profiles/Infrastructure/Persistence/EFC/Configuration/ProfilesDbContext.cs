@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using EntityFrameworkCore.CreatedUpdatedDate.Extensions;
 using OsitoPolar.Profiles.Service.Infrastructure.Persistence.EFC.Configuration.Extensions;
 using OsitoPolar.Profiles.Service.Shared.Infrastructure.Persistence.EFC.Configuration.Extensions;
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Idempotency;
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Inbox;
 
 namespace OsitoPolar.Profiles.Service.Infrastructure.Persistence.EFC.Configuration;
 
@@ -23,6 +25,8 @@ public class ProfilesDbContext(DbContextOptions<ProfilesDbContext> options) : Db
 
         // Apply Profiles context configuration
         builder.ApplyProfilesConfiguration();
+        builder.ApplyInboxConfiguration();
+        builder.ApplyIdempotencyConfiguration();
 
         // Apply snake_case naming convention
         builder.UseSnakeCaseNamingConvention();

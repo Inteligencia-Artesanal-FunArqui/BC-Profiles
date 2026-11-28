@@ -1,3 +1,5 @@
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Pipeline.Middleware;
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Tokens.JWT.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
@@ -9,7 +11,7 @@ namespace OsitoPolar.Profiles.Service.Interfaces.REST;
 /// ACL Controller for Profiles Service
 /// Provides endpoints for inter-service communication (Analytics, IAM, etc.)
 /// </summary>
-[AllowAnonymous] // Inter-service communication - no auth required
+[RequireRoles(Roles.Service, Roles.Admin)] // internal service-to-service only
 [ApiController]
 [Route("api/v1/profiles/acl")]
 [SwaggerTag("ACL Endpoints - Inter-service Communication")]

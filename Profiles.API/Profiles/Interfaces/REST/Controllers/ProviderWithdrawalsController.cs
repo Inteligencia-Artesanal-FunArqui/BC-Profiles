@@ -1,3 +1,5 @@
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Pipeline.Middleware;
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Tokens.JWT.Services;
 using System.Net.Mime;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
@@ -49,10 +51,15 @@ public class ProviderWithdrawalsController : ControllerBase
     [SwaggerResponse(StatusCodes.Status403Forbidden, "Only providers can request withdrawals")]
     public async Task<IActionResult> RequestWithdrawal([FromBody] WithdrawalRequest request)
     {
+        var denied = HttpContext.EnsureSelfOrPrivileged(request.UserId);
+        if (denied != null) return denied;
+
+        var userId = HttpContext.GetCaller()!.IsPrivileged() && request.UserId > 0 ? request.UserId : HttpContext.GetCaller()!.Id;
+
         try
         {
             // Get provider by user ID (passed in request for microservices architecture)
-            var provider = await _providerRepository.FindByUserIdAsync(request.UserId);
+            var provider = await _providerRepository.FindByUserIdAsync(userId);
             if (provider == null)
                 return StatusCode(StatusCodes.Status403Forbidden,
                     new { message = "Only providers can request withdrawals" });
@@ -80,9 +87,21 @@ public class ProviderWithdrawalsController : ControllerBase
             var newBalance = provider.Balance - request.Amount;
 
             // Record the withdrawal transaction
-            provider.RecordServiceRevenue(-request.Amount, $"Withdrawal to {request.PaymentMethod ?? "bank account"}");
+            provider.RecordWithdrawal(request.Amount);
             _providerRepository.Update(provider);
-            await _unitOfWork.CompleteAsync();
+            try
+            {
+                await _unitOfWork.CompleteAsync();
+            }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+            {
+                // someone changed the balance between our read and write
+                return Conflict(new ProblemDetails
+                {
+                    Status = 409, Title = "Conflict",
+                    Detail = "The balance changed while processing the withdrawal. Retry."
+                });
+            }
 
             _logger.LogInformation(
                 "Withdrawal processed for provider {ProviderId}. Amount: ${Amount}, New balance: ${Balance}",
@@ -113,7 +132,7 @@ public class ProviderWithdrawalsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error processing withdrawal request");
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = "The request could not be completed." });
         }
     }
 
@@ -129,6 +148,9 @@ public class ProviderWithdrawalsController : ControllerBase
     [SwaggerResponse(StatusCodes.Status403Forbidden, "Only providers can view balance")]
     public async Task<IActionResult> GetProviderBalance(int userId)
     {
+        var denied = HttpContext.EnsureSelfOrPrivileged(userId);
+        if (denied != null) return denied;
+
         try
         {
             var provider = await _providerRepository.FindByUserIdAsync(userId);
@@ -149,7 +171,7 @@ public class ProviderWithdrawalsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error getting provider balance");
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = "The request could not be completed." });
         }
     }
 }

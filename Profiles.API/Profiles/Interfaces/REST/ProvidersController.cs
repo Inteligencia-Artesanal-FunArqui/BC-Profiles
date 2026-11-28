@@ -1,3 +1,5 @@
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Pipeline.Middleware;
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Tokens.JWT.Services;
 using System.Net.Mime;
 using Microsoft.AspNetCore.Mvc;
 using OsitoPolar.Profiles.Service.Domain.Model.Aggregates;
@@ -18,6 +20,7 @@ public class ProvidersController(
     ILogger<ProvidersController> logger)
     : ControllerBase
 {
+    [RequireRoles(Roles.Service, Roles.Admin)]
     [HttpPost]
     [SwaggerOperation("Create Provider", "Create a new Provider profile (called by IAM Service during user registration).", OperationId = "CreateProvider")]
     [SwaggerResponse(201, "The provider was created.", typeof(ProviderResource))]
@@ -78,7 +81,7 @@ public class ProvidersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to create Provider for UserId: {UserId}", resource.UserId);
-            return BadRequest(new { message = "Failed to create provider", error = ex.Message });
+            return BadRequest(new { message = "Failed to create provider" });
         }
     }
 
@@ -117,7 +120,7 @@ public class ProvidersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching Provider by ID: {ProviderId}", id);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -127,6 +130,9 @@ public class ProvidersController(
     [SwaggerResponse(404, "The provider was not found.")]
     public async Task<IActionResult> GetProviderByUserId(int userId)
     {
+        var denied = HttpContext.EnsureSelfOrPrivileged(userId);
+        if (denied != null) return denied;
+
         try
         {
             logger.LogInformation("Fetching Provider by UserId: {UserId}", userId);
@@ -156,10 +162,11 @@ public class ProvidersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching Provider by UserId: {UserId}", userId);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
+    [RequireRoles(Roles.Service, Roles.Admin)]
     [HttpGet]
     [SwaggerOperation("Get All Providers", "Get all provider profiles.", OperationId = "GetAllProviders")]
     [SwaggerResponse(200, "The providers were found and returned.", typeof(IEnumerable<ProviderResource>))]
@@ -188,7 +195,7 @@ public class ProvidersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching all Providers");
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -198,6 +205,9 @@ public class ProvidersController(
     [SwaggerResponse(404, "The provider was not found.")]
     public async Task<IActionResult> GetProviderAuthData(int userId)
     {
+        var denied = HttpContext.EnsureSelfOrPrivileged(userId);
+        if (denied != null) return denied;
+
         try
         {
             logger.LogInformation("Fetching Provider auth data for UserId: {UserId}", userId);
@@ -222,7 +232,7 @@ public class ProvidersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching Provider auth data for UserId: {UserId}", userId);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 }

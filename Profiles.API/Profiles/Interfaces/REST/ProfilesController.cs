@@ -1,3 +1,5 @@
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Pipeline.Middleware;
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Tokens.JWT.Services;
 using System.Net.Mime;
 using Microsoft.AspNetCore.Mvc;
 using OsitoPolar.Profiles.Service.Domain.Model.Queries;
@@ -30,6 +32,7 @@ public class ProfilesController(
         return Ok(profileResource);
     }
 
+    [RequireRoles(Roles.Service, Roles.Admin)]
     [HttpPost]
     [SwaggerOperation("Create Profile", "Create a new profile.", OperationId = "CreateProfile")]
     [SwaggerResponse(201, "The profile was created.", typeof(ProfileResource))]
@@ -43,6 +46,7 @@ public class ProfilesController(
         return CreatedAtAction(nameof(GetProfileById), new { profileId = profile.Id }, profileResource);
     }
 
+    [RequireRoles(Roles.Service, Roles.Admin)]
     [HttpGet]
     [SwaggerOperation("Get All Profiles", "Get all profiles.", OperationId = "GetAllProfiles")]
     [SwaggerResponse(200, "The profiles were found and returned.", typeof(IEnumerable<ProfileResource>))]

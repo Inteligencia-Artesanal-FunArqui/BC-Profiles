@@ -1,3 +1,5 @@
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Pipeline.Middleware;
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Tokens.JWT.Services;
 using System.Net.Mime;
 using Microsoft.AspNetCore.Mvc;
 using OsitoPolar.Profiles.Service.Domain.Model.Aggregates;
@@ -21,6 +23,7 @@ public class OwnersController(
     IPublishEndpoint publishEndpoint)
     : ControllerBase
 {
+    [RequireRoles(Roles.Service, Roles.Admin)]
     [HttpPost]
     [SwaggerOperation("Create Owner", "Create a new Owner profile (called by IAM Service during user registration).", OperationId = "CreateOwner")]
     [SwaggerResponse(201, "The owner was created.", typeof(OwnerResource))]
@@ -100,7 +103,7 @@ public class OwnersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to create Owner for UserId: {UserId}", resource.UserId);
-            return BadRequest(new { message = "Failed to create owner", error = ex.Message });
+            return BadRequest(new { message = "Failed to create owner" });
         }
     }
 
@@ -137,7 +140,7 @@ public class OwnersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching Owner by ID: {OwnerId}", id);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -147,6 +150,9 @@ public class OwnersController(
     [SwaggerResponse(404, "The owner was not found.")]
     public async Task<IActionResult> GetOwnerByUserId(int userId)
     {
+        var denied = HttpContext.EnsureSelfOrPrivileged(userId);
+        if (denied != null) return denied;
+
         try
         {
             logger.LogInformation("Fetching Owner by UserId: {UserId}", userId);
@@ -174,10 +180,11 @@ public class OwnersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching Owner by UserId: {UserId}", userId);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
+    [RequireRoles(Roles.Service, Roles.Admin)]
     [HttpGet]
     [SwaggerOperation("Get All Owners", "Get all owner profiles.", OperationId = "GetAllOwners")]
     [SwaggerResponse(200, "The owners were found and returned.", typeof(IEnumerable<OwnerResource>))]
@@ -204,7 +211,7 @@ public class OwnersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching all Owners");
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -214,6 +221,9 @@ public class OwnersController(
     [SwaggerResponse(404, "The owner was not found.")]
     public async Task<IActionResult> GetOwnerAuthData(int userId)
     {
+        var denied = HttpContext.EnsureSelfOrPrivileged(userId);
+        if (denied != null) return denied;
+
         try
         {
             logger.LogInformation("Fetching Owner auth data for UserId: {UserId}", userId);
@@ -237,10 +247,11 @@ public class OwnersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching Owner auth data for UserId: {UserId}", userId);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
+    [RequireRoles(Roles.Service, Roles.Admin)]
     [HttpPost("update-plan")]
     [SwaggerOperation("Update Owner Plan", "Update owner's subscription plan (called by Subscriptions Service after successful payment).", OperationId = "UpdateOwnerPlan")]
     [SwaggerResponse(200, "The owner plan was updated successfully.", typeof(OwnerResource))]
@@ -290,7 +301,7 @@ public class OwnersController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error updating Owner plan for UserId: {UserId}", resource.UserId);
-            return BadRequest(new { message = "Failed to update owner plan", error = ex.Message });
+            return BadRequest(new { message = "Failed to update owner plan" });
         }
     }
 }

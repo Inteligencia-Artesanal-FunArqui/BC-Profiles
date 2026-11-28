@@ -1,4 +1,5 @@
 using MassTransit;
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Inbox;
 using OsitoPolar.Shared.Events.Events;
 
 namespace OsitoPolar.Profiles.Service.Application.EventHandlers;
@@ -10,14 +11,14 @@ namespace OsitoPolar.Profiles.Service.Application.EventHandlers;
 public class UserRegisteredEventConsumer : IConsumer<UserRegisteredEvent>
 {
     private readonly ILogger<UserRegisteredEventConsumer> _logger;
-    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IInbox _inbox;
 
     public UserRegisteredEventConsumer(
         ILogger<UserRegisteredEventConsumer> logger,
-        IHttpClientFactory httpClientFactory)
+        IInbox inbox)
     {
         _logger = logger;
-        _httpClientFactory = httpClientFactory;
+        _inbox = inbox;
     }
 
     public async Task Consume(ConsumeContext<UserRegisteredEvent> context)
@@ -30,6 +31,13 @@ public class UserRegisteredEventConsumer : IConsumer<UserRegisteredEvent>
 
         try
         {
+            // Redelivered registrations are recorded once; the handler is otherwise log-only.
+            if (!await _inbox.RunOnceAsync("UserRegistered", $"user:{userEvent.UserId}", () => Task.CompletedTask))
+            {
+                _logger.LogInformation("[Profiles] Duplicate UserRegisteredEvent for UserId={UserId} ignored", userEvent.UserId);
+                return;
+            }
+
             // Only create Owner profile if user role is "Owner"
             if (userEvent.Role.Equals("Owner", StringComparison.OrdinalIgnoreCase))
             {

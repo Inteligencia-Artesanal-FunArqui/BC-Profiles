@@ -1,84 +1,53 @@
 using MassTransit;
 using OsitoPolar.Profiles.Service.Domain.Repositories;
-using OsitoPolar.Profiles.Service.Shared.Domain.Repositories;
+using OsitoPolar.Profiles.Service.Shared.Infrastructure.Inbox;
 using OsitoPolar.Profiles.Service.Shared.Interfaces.ACL;
 using OsitoPolar.Shared.Events.Events;
 
 namespace OsitoPolar.Profiles.Service.Application.EventHandlers;
 
 /// <summary>
-/// Consumer for ServicePaymentCompletedEvent from Subscriptions Service
-/// Updates provider balance when a service payment is completed
+/// Credits the provider balance when a service payment completes.
+/// Idempotent: keyed by Stripe session, so a redelivered event credits at most once.
 /// </summary>
-public class ServicePaymentCompletedEventConsumer : IConsumer<ServicePaymentCompletedEvent>
+public class ServicePaymentCompletedEventConsumer(
+    IRenterProviderRepository providerRepository,
+    IInbox inbox,
+    INotificationsContextFacade notificationsFacade,
+    ILogger<ServicePaymentCompletedEventConsumer> logger) : IConsumer<ServicePaymentCompletedEvent>
 {
-    private readonly IRenterProviderRepository _providerRepository;
-    private readonly IUnitOfWork _unitOfWork;
-    private readonly INotificationsContextFacade _notificationsFacade;
-    private readonly ILogger<ServicePaymentCompletedEventConsumer> _logger;
-
-    public ServicePaymentCompletedEventConsumer(
-        IRenterProviderRepository providerRepository,
-        IUnitOfWork unitOfWork,
-        INotificationsContextFacade notificationsFacade,
-        ILogger<ServicePaymentCompletedEventConsumer> logger)
-    {
-        _providerRepository = providerRepository;
-        _unitOfWork = unitOfWork;
-        _notificationsFacade = notificationsFacade;
-        _logger = logger;
-    }
-
     public async Task Consume(ConsumeContext<ServicePaymentCompletedEvent> context)
     {
-        var paymentEvent = context.Message;
+        var ev = context.Message;
+        var key = string.IsNullOrEmpty(ev.StripeSessionId) ? $"sp:{ev.ServicePaymentId}" : ev.StripeSessionId;
+        int? notifyUserId = null;
 
-        _logger.LogInformation(
-            "[Profiles] Received ServicePaymentCompletedEvent: WorkOrderId={WorkOrderId}, ProviderId={ProviderId}, Amount={Amount}",
-            paymentEvent.WorkOrderId, paymentEvent.ProviderId, paymentEvent.ProviderAmount);
-
-        try
+        var processed = await inbox.RunOnceAsync("ServicePaymentCompleted", key, async () =>
         {
-            // Find provider by ID
-            var provider = await _providerRepository.FindByIdAsync(paymentEvent.ProviderId);
+            var provider = await providerRepository.FindByIdAsync(ev.ProviderId);
             if (provider == null)
             {
-                _logger.LogWarning(
-                    "[Profiles] Provider not found for ProviderId={ProviderId}. Cannot update balance.",
-                    paymentEvent.ProviderId);
+                logger.LogWarning("[Profiles] Provider {ProviderId} not found, balance not credited", ev.ProviderId);
                 return;
             }
+            provider.RecordServiceRevenue(ev.ProviderAmount, $"Service payment for WorkOrder #{ev.WorkOrderId}");
+            providerRepository.Update(provider);
+            notifyUserId = provider.UserId;
+        });
 
-            // Record the service revenue (increases balance)
-            var description = $"Service payment for WorkOrder #{paymentEvent.WorkOrderId}";
-            provider.RecordServiceRevenue(paymentEvent.ProviderAmount, description);
+        if (!processed) { logger.LogInformation("[Profiles] Duplicate ServicePaymentCompleted {Key} ignored", key); return; }
 
-            _providerRepository.Update(provider);
-            await _unitOfWork.CompleteAsync();
-
-            _logger.LogInformation(
-                "[Profiles] Provider {ProviderId} balance updated: +{Amount}. New balance: {Balance}",
-                paymentEvent.ProviderId, paymentEvent.ProviderAmount, provider.Balance);
-
-            // Send notification to provider
+        if (notifyUserId is int userId)
+        {
             try
             {
-                await _notificationsFacade.CreateInAppNotificationAsync(
-                    provider.UserId,
-                    "Payment Received",
-                    $"You received ${paymentEvent.ProviderAmount:F2} for Work Order #{paymentEvent.WorkOrderId}. Platform fee: ${paymentEvent.PlatformFee:F2}");
+                await notificationsFacade.CreateInAppNotificationAsync(userId, "Payment Received",
+                    $"You received ${ev.ProviderAmount:F2} for Work Order #{ev.WorkOrderId}. Platform fee: ${ev.PlatformFee:F2}");
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "[Profiles] Failed to send notification to provider {ProviderId}", paymentEvent.ProviderId);
+                logger.LogWarning(ex, "[Profiles] Failed to notify provider {ProviderId}", ev.ProviderId);
             }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex,
-                "[Profiles] Error processing ServicePaymentCompletedEvent for ProviderId={ProviderId}",
-                paymentEvent.ProviderId);
-            throw; // Trigger retry
         }
     }
 }

@@ -53,6 +53,7 @@ public static class ModelBuilderExtensions
         builder.Entity<RenterProvider>().Property(rp => rp.MaxClients).IsRequired();
         builder.Entity<RenterProvider>().Property(rp => rp.CompanyName).HasMaxLength(200).IsRequired();
         builder.Entity<RenterProvider>().Property(rp => rp.TaxId).HasMaxLength(50);
+        builder.Entity<RenterProvider>().Property(rp => rp.Version).IsConcurrencyToken();
         builder.Entity<RenterProvider>().HasIndex(rp => rp.UserId).IsUnique();
         builder.Entity<RenterProvider>().HasIndex(rp => rp.CompanyName);
     }
