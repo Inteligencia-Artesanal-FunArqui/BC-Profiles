@@ -164,7 +164,13 @@ using (var scope = app.Services.CreateScope())
         // Ensure database is created
         var created = false;
         if (builder.Configuration.GetValue<bool>("Database:UseMigrations")) context.Database.Migrate(); // baseline first, see SCHEMA-CHANGES.md
-        else created = context.Database.EnsureCreated();
+        else
+        {
+            created = context.Database.EnsureCreated();
+            // Databases created by an older model never get new tables/columns from EnsureCreated: add them (additive, idempotent, never throws).
+            if (builder.Configuration.GetValue("Database:AutoUpgrade", true))
+                OsitoPolar.Shared.Schema.SchemaUpgrader.UpgradeAsync(context, scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("SchemaUpgrader")).GetAwaiter().GetResult();
+        }
         if (created)
         {
             logger.LogInformation("✅ Database 'ositopolar_profiles' created successfully");
